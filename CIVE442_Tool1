@@ -1,0 +1,102 @@
+Radon Exposure Estimation in a Basement in Fort Collins, Colorado
+
+This tool estimates seasonal and annual radon exposure for basements in Fort Collins under two scenarios: typical (4 pCi/L) and higher observed (7.8 pCi/L).
+
+It requires user inputs for occupancy (hours per day spent in the basement) and mitigation measures (active fan, windows open).
+
+The outputs include seasonal and annual exposure estimates (pCi·h/L), a bar chart comparing exposures, and a health risk message for each scenario.
+
+Users should interpret the outputs as an order-of-magnitude guide: higher bars or “elevated risk” messages indicate homes where radon mitigation is strongly recommended, while lower exposures suggest lower relative risk.
+# Fort Collins Radon Exposure Tool with Health Risk (No Icons)
+import matplotlib.pyplot as plt
+
+def fort_collins_radon_tool():
+    print("\033[1m=== Fort Collins Basement Radon Exposure Tool ===\033[0m\n")
+    print("This tool evaluates two realistic regional radon scenarios:")
+    print("1) Typical home (~4 pCi/L)")
+    print("2) Higher observed home (~7.8 pCi/L)\n")
+
+    # Radon scenarios (pCi/L)
+    radon_scenarios = {
+        "Typical Fort Collins Home (4 pCi/L)": 4.0,
+        "Higher Observed Home (7.8 pCi/L)": 7.8
+    }
+
+    # Seasonal multipliers
+    multipliers = {
+        'Winter': 1.4,
+        'Spring': 1.0,
+        'Summer': 0.7,
+        'Fall': 0.9
+    }
+
+    # User input: occupancy
+    hours_per_day = input("Enter hours/day spent in basement [default 4]: ")
+    hours_per_day = float(hours_per_day) if hours_per_day else 4
+    days_per_season = 365 / 4
+
+    # User input: mitigation measures
+    print("\nEnter mitigation measures (yes/no):")
+    active_fan = input("Active radon fan system? ").strip().lower() == 'yes'
+    windows_open = input("Windows regularly opened? ").strip().lower() == 'yes'
+
+    # Compute mitigation factor
+    mitigation_factor = 1.0
+    if active_fan:
+        mitigation_factor *= 0.15  # 85% reduction
+    if windows_open:
+        mitigation_factor *= 0.85  # 15% reduction
+
+    # Compute exposures
+    results = {}
+    health_messages = {}
+
+    for label, base_radon in radon_scenarios.items():
+        seasonal = {}
+        for season, mult in multipliers.items():
+            conc = base_radon * mult * mitigation_factor
+            seasonal[season] = conc * hours_per_day * days_per_season
+        results[label] = seasonal
+
+        # Health risk message based on baseline radon concentration
+        if base_radon < 2:
+            risk_msg = "Low risk. Routine testing still recommended."
+        elif base_radon < 4:
+            risk_msg = "Moderate risk. Testing and mitigation if above 4 pCi/L recommended."
+        else:
+            risk_msg = "Elevated risk! Radon mitigation strongly recommended."
+        health_messages[label] = risk_msg
+
+    # Print results
+    for label, seasonal in results.items():
+        total = sum(seasonal.values())
+        print(f"\n\033[1m{label}\033[0m")  # bold label
+        for season, exp in seasonal.items():
+            print(f"  {season}: {exp:.1f} pCi·h/L")
+        print(f"  Annual Total: {total:.1f} pCi·h/L")
+        print(f"  Health Risk: {health_messages[label]}")
+
+    # Visualization
+    seasons = list(multipliers.keys())
+    fig, ax = plt.subplots(figsize=(10,6))
+    width = 0.35
+    x = range(len(seasons))
+    colors = ['#1f77b4', '#ff7f0e']  # Blue and orange for scenarios
+
+    for i, (label, seasonal) in enumerate(results.items()):
+        y = [seasonal[s] for s in seasons]
+        ax.bar([xi + i*width for xi in x], y, width=width, label=label, color=colors[i])
+        # Annotate bars
+        for xi, val in zip([xi + i*width for xi in x], y):
+            ax.text(xi, val + 20, f"{val:.0f}", ha='center', va='bottom', fontsize=9)
+
+    ax.set_xticks([xi + width/2 for xi in x])
+    ax.set_xticklabels(seasons, fontsize=12)
+    ax.set_ylabel("Exposure (pCi·h/L)")
+    ax.set_title("Seasonal Radon Exposure for Fort Collins Basements", fontsize=14)
+    ax.grid(axis='y', linestyle='--', alpha=0.7)
+    ax.legend()
+    plt.show()
+
+# Run the tool
+fort_collins_radon_tool()
